@@ -11,12 +11,12 @@ import okhttp3.Request
 class PortalSessionException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * Where the in-app browser keeps the portal's session cookie. On a device that is WebView's
+ * Where the in-app browser keeps the portal's cookies. On a device that is WebView's
  * CookieManager; unit tests use a plain field. The same trick as `CalendarStore`.
  */
 interface SessionCookieJar {
-    /** The PHPSESSID value WebViews would send to [url], or null when there is none. */
-    suspend fun sessionId(url: String): String?
+    /** The `Cookie` header WebViews would send to [url], or null when they hold nothing for it. */
+    suspend fun cookieHeader(url: String): String?
 
     /** Stores one raw `Set-Cookie` header for [url], exactly as the server sent it. */
     suspend fun store(url: String, setCookie: String)
@@ -31,8 +31,11 @@ interface SessionCookieJar {
  * that every portal WebView reads.
  *
  * It runs each time such a page opens, not once per launch. A cookie being there proves
- * nothing: every portal page hands out a fresh, unauthorized PHPSESSID to whoever lacks one,
- * and the server can expire an authorized one at any time.
+ * nothing: every portal page hands out a fresh, unauthorized session cookie to whoever lacks
+ * one, and the server can expire an authorized one at any time.
+ *
+ * Cookies are passed both ways without looking at their names, as a browser does. The name of
+ * the session cookie belongs to the server, and it has changed before.
  */
 class PortalSession(
     private val client: OkHttpClient,
@@ -43,10 +46,10 @@ class PortalSession(
     suspend fun authorize() {
         val pairing = pairingStore.pairing.first() ?: throw PortalSessionException("Device is not paired")
         // Authorize the session the WebViews already hold rather than starting a second one.
-        val current = cookies.sessionId(pages.sessionScope)
+        val current = cookies.cookieHeader(pages.sessionScope)
         val request = Request.Builder()
             .url(pages.employeeWeb(pairing).url)
-            .apply { if (current != null) header("Cookie", "$SESSION_COOKIE=$current") }
+            .apply { if (current != null) header("Cookie", current) }
             .build()
 
         val issued = withContext(Dispatchers.IO) {
@@ -56,7 +59,7 @@ class PortalSession(
                     if (!response.isSuccessful) {
                         throw PortalSessionException("Server error (HTTP ${response.code})")
                     }
-                    response.headers("Set-Cookie").filter { it.startsWith("$SESSION_COOKIE=") }
+                    response.headers("Set-Cookie")
                 }
             } catch (e: IOException) {
                 throw PortalSessionException("Network error: ${e.message}", e)
@@ -66,9 +69,5 @@ class PortalSession(
         if (issued.isEmpty() && current == null) {
             throw PortalSessionException("The portal did not start a session")
         }
-    }
-
-    companion object {
-        const val SESSION_COOKIE = "PHPSESSID"
     }
 }

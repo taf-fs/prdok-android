@@ -21,12 +21,8 @@ const val EBONY_PROFILE = "ebony"
  */
 class WebViewSessionCookieJar : SessionCookieJar {
 
-    override suspend fun sessionId(url: String): String? = withContext(Dispatchers.Main) {
-        CookieManager.getInstance().getCookie(url)
-            ?.split(';')
-            ?.map { it.trim() }
-            ?.firstOrNull { it.startsWith("${PortalSession.SESSION_COOKIE}=") }
-            ?.substringAfter('=')
+    override suspend fun cookieHeader(url: String): String? = withContext(Dispatchers.Main) {
+        CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }
     }
 
     override suspend fun store(url: String, setCookie: String) {

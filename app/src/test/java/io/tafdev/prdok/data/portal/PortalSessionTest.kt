@@ -19,7 +19,7 @@ private class FakeSessionCookieJar : SessionCookieJar {
     var current: String? = null
     val stored = mutableListOf<Pair<String, String>>()
 
-    override suspend fun sessionId(url: String) = current
+    override suspend fun cookieHeader(url: String) = current
 
     override suspend fun store(url: String, setCookie: String) {
         stored += url to setCookie
@@ -48,11 +48,11 @@ class PortalSessionTest {
     fun tearDown() = server.shutdown()
 
     @Test
-    fun `without a cookie it visits the employee site and keeps only the issued session`() = runBlocking {
+    fun `without a cookie it visits the employee site and keeps what it is given, whatever the name`() = runBlocking {
         server.enqueue(
             MockResponse()
+                .addHeader("Set-Cookie", "zamweb=fresh; path=/; secure; HttpOnly")
                 .addHeader("Set-Cookie", "theme=light; path=/")
-                .addHeader("Set-Cookie", "PHPSESSID=fresh; path=/; HttpOnly")
         )
 
         session.authorize()
@@ -60,17 +60,23 @@ class PortalSessionTest {
         val request = server.takeRequest()
         assertEquals("/nasi/zamestnanci.php?ids=s3cret&id=99&provoz=cp", request.path)
         assertNull(request.getHeader("Cookie"))
-        assertEquals(listOf(pages.sessionScope to "PHPSESSID=fresh; path=/; HttpOnly"), jar.stored)
+        assertEquals(
+            listOf(
+                pages.sessionScope to "zamweb=fresh; path=/; secure; HttpOnly",
+                pages.sessionScope to "theme=light; path=/",
+            ),
+            jar.stored,
+        )
     }
 
     @Test
-    fun `an existing session is sent along and authorized in place`() = runBlocking {
-        jar.current = "held"
+    fun `existing cookies are sent along so the session is authorized in place`() = runBlocking {
+        jar.current = "zamweb=held; other=1"
         server.enqueue(MockResponse())
 
         session.authorize()
 
-        assertEquals("PHPSESSID=held", server.takeRequest().getHeader("Cookie"))
+        assertEquals("zamweb=held; other=1", server.takeRequest().getHeader("Cookie"))
         assertTrue(jar.stored.isEmpty())
     }
 

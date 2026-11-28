@@ -8,7 +8,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
  * A page of the employee portal, opened in the in-app browser.
  *
  * [needsSession]: the URL carries no credentials, so the page is authorized only by the
- * PHPSESSID cookie that [PortalSession.authorize] sets up. Without it the server answers
+ * session cookie that [PortalSession.authorize] sets up. Without it the server answers
  * "neoprávněný přístup".
  */
 data class PortalPage(val url: String, val needsSession: Boolean)
