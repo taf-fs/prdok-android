@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.tafdev.prdok.AppContainer
@@ -51,6 +54,7 @@ import io.tafdev.prdok.ui.today.BreakTimerViewModel
 import io.tafdev.prdok.ui.today.TodayScreen
 import io.tafdev.prdok.ui.today.TodayViewModel
 import io.tafdev.prdok.ui.web.PortalBrowserScreen
+import kotlinx.coroutines.launch
 
 enum class MainTab(@StringRes val label: Int, val icon: ImageVector) {
     TODAY(R.string.tab_today, Icons.Default.Schedule),
@@ -84,6 +88,13 @@ fun MainScreen(
     var openPage by rememberSaveable(stateSaver = PortalPageSaver) { mutableStateOf<PortalPage?>(null) }
     var ebonyVisited by rememberSaveable { mutableStateOf(false) }
     val pages = container.portalPages
+
+    // On launch and on every return to the foreground, so an account granted on the server
+    // shows up without re-pairing. This screen exists only while paired.
+    val scope = rememberCoroutineScope()
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        scope.launch { container.accountRefresher.refresh() }
+    }
 
     // Held up here, above the tabs and above Settings, so the page survives switching away.
     // Created on the first visit to the tab, so launching the app doesn't start loading Ebony.

@@ -2,6 +2,9 @@ package io.tafdev.prdok
 
 import android.app.Application
 import android.content.Context
+import io.tafdev.prdok.data.account.AccountRefresher
+import io.tafdev.prdok.data.account.AccountStateStore
+import io.tafdev.prdok.data.account.EncryptedAccountStateStore
 import io.tafdev.prdok.data.api.PrdokApi
 import io.tafdev.prdok.data.bonus.BonusRepository
 import io.tafdev.prdok.data.breaktimer.AlarmManagerBreakAlarmScheduler
@@ -36,6 +39,9 @@ class AppContainer(context: Context) {
     val httpClient = OkHttpClient()
     val api = PrdokApi(BuildConfig.API_BASE_URL, httpClient)
     val pairingStore: PairingStore = DataStorePairingStore(context)
+    // The Online vrchní and Brána links, which belong to the person and go with the pairing.
+    val accountStore: AccountStateStore = EncryptedAccountStateStore(context)
+    val accountRefresher = AccountRefresher(api, pairingStore, accountStore)
     // Kept apart from the pairing: unpairing wipes credentials, but the set theme should stay
     val settingsStore: SettingsStore = DataStoreSettingsStore(context)
     val updateChecker = UpdateChecker(

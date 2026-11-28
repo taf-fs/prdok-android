@@ -1,5 +1,6 @@
 package io.tafdev.prdok.data.api
 
+import io.tafdev.prdok.data.account.AccountUpdate
 import io.tafdev.prdok.data.bonus.BonusParser
 import io.tafdev.prdok.data.bonus.BonusStructure
 import io.tafdev.prdok.data.model.Credentials
@@ -143,6 +144,13 @@ class PrdokApi(
             LinkOutcome.Failed(envelope.errText.ifBlank { "Pairing was refused by the server" })
         }
     }
+
+    /**
+     * `akce=nic` — does nothing on the server, but the response still carries the account links.
+     * Not `init`: without `verze` that answers with an "update the app" error.
+     */
+    suspend fun fetchAccountState(klic: String, provoz: String): AccountUpdate =
+        AccountUpdate.from(call(klic, provoz, akce = "nic"))
 
     /** `akce=odparovat` — unlink the device. Any 2xx counts as success. */
     suspend fun unpair(klic: String, provoz: String) {
