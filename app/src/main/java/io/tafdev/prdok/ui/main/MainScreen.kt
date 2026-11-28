@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.tafdev.prdok.AppContainer
 import io.tafdev.prdok.R
+import io.tafdev.prdok.data.account.AccountState
 import io.tafdev.prdok.data.pairing.Pairing
 import io.tafdev.prdok.data.portal.PortalPage
 import io.tafdev.prdok.data.settings.ThemePreference
@@ -88,6 +89,7 @@ fun MainScreen(
     var openPage by rememberSaveable(stateSaver = PortalPageSaver) { mutableStateOf<PortalPage?>(null) }
     var ebonyVisited by rememberSaveable { mutableStateOf(false) }
     val pages = container.portalPages
+    val account by container.accountStore.state.collectAsStateWithLifecycle(initialValue = AccountState.EMPTY)
 
     // On launch and on every return to the foreground, so an account granted on the server
     // shows up without re-pairing. This screen exists only while paired.
@@ -200,11 +202,15 @@ fun MainScreen(
                         EbonyScreen(state = ebony, url = pages.ebony(pairing), contentPadding = innerPadding)
                     }
                     MainTab.LINKS -> LinksScreen(
+                        showBrana = account.brana != null,
+                        showOnlineVrchni = account.onlineVrchni != null,
                         onOpen = { link ->
                             openPage = when (link) {
                                 PortalLink.EMPLOYEE_WEB -> pages.employeeWeb(pairing)
-                                PortalLink.CONTACTS -> pages.contacts
+                                PortalLink.BRANA -> account.brana?.let(pages::brana)
                                 PortalLink.MEETING_MINUTES -> pages.meetingMinutes
+                                PortalLink.ONLINE_VRCHNI -> account.onlineVrchni?.let(pages::onlineVrchni)
+                                PortalLink.CONTACTS -> pages.contacts
                                 PortalLink.FILES -> pages.files(pairing)
                                 PortalLink.FORUM -> pages.forum
                             }

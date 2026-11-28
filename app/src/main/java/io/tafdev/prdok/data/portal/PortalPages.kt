@@ -1,5 +1,7 @@
 package io.tafdev.prdok.data.portal
 
+import io.tafdev.prdok.data.account.BranaCredentials
+import io.tafdev.prdok.data.account.OnlineVrchniLink
 import io.tafdev.prdok.data.pairing.Pairing
 import java.time.LocalDate
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -47,6 +49,22 @@ class PortalPages(apiBaseUrl: String, employeePortalUrl: String) {
             .toString(),
         needsSession = true,
     )
+
+    /** Brána logged in as the user's own account; the URL opens its session by itself. */
+    fun brana(credentials: BranaCredentials) = PortalPage(
+        url = "$base/brana/".toHttpUrl().newBuilder()
+            .addQueryParameter("id", credentials.lidid)
+            .addQueryParameter("ids", credentials.lidids)
+            .build()
+            .toString(),
+        needsSession = false,
+    )
+
+    /**
+     * The user's own Online vrchní account. The stored URL is opened whole: it carries the
+     * login, and the bare host would land on a login page.
+     */
+    fun onlineVrchni(link: OnlineVrchniLink) = PortalPage(link.url, needsSession = false)
 
     /** The forum lives on its own host and needs no session. */
     val forum = PortalPage(employeePortalUrl.trimEnd('/') + "/", needsSession = false)

@@ -37,6 +37,8 @@
     <string name="link_meeting_minutes">Meeting minutes</string>
     <string name="link_files">Files</string>
     <string name="link_forum">Employee forum</string>
+    <string name="link_brana">Brána (management)</string>
+    <string name="link_online_vrchni" translatable="false">Online vrchní</string>
 
     <!-- In-app browser -->
     <string name="browser_authorizing">Preparing session…</string>

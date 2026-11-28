@@ -27,18 +27,37 @@ import io.tafdev.prdok.R
 import io.tafdev.prdok.ui.common.TabTitle
 import io.tafdev.prdok.ui.theme.PrdokForAndroidTheme
 
-/** What the Links tab offers. Which URL each one opens is MainScreen's business, not this screen's. */
+/**
+ * What the Links tab offers, in the order it lists them. Which URL each one opens is
+ * MainScreen's business, not this screen's.
+ */
 enum class PortalLink(@StringRes val label: Int) {
     EMPLOYEE_WEB(R.string.link_employee_web),
-    CONTACTS(R.string.link_contacts),
+    /** Only for users with their own Brána account. */
+    BRANA(R.string.link_brana),
     MEETING_MINUTES(R.string.link_meeting_minutes),
+    /** Only while an Online vrchní link is stored. */
+    ONLINE_VRCHNI(R.string.link_online_vrchni),
+    CONTACTS(R.string.link_contacts),
     FILES(R.string.link_files),
     FORUM(R.string.link_forum),
 }
 
-/** A monospace title and one underlined link per portal page, as on iOS. */
+/** A monospace title and one underlined link per portal page. */
 @Composable
-fun LinksScreen(onOpen: (PortalLink) -> Unit, modifier: Modifier = Modifier) {
+fun LinksScreen(
+    showBrana: Boolean,
+    showOnlineVrchni: Boolean,
+    onOpen: (PortalLink) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val links = PortalLink.entries.filter { link ->
+        when (link) {
+            PortalLink.BRANA -> showBrana
+            PortalLink.ONLINE_VRCHNI -> showOnlineVrchni
+            else -> true
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -48,7 +67,7 @@ fun LinksScreen(onOpen: (PortalLink) -> Unit, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(32.dp),
     ) {
         TabTitle(stringResource(R.string.links_title), modifier = Modifier.padding(bottom = 16.dp))
-        PortalLink.entries.forEach { link ->
+        links.forEach { link ->
             Text(
                 text = stringResource(link.label),
                 style = MaterialTheme.typography.titleLarge,
@@ -69,6 +88,6 @@ fun LinksScreen(onOpen: (PortalLink) -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun LinksScreenPreview() {
     PrdokForAndroidTheme {
-        Surface { LinksScreen(onOpen = {}) }
+        Surface { LinksScreen(showBrana = true, showOnlineVrchni = true, onOpen = {}) }
     }
 }

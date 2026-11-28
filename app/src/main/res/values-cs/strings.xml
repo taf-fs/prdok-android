@@ -37,6 +37,7 @@
     <string name="link_meeting_minutes">Zápisy</string>
     <string name="link_files">Soubory</string>
     <string name="link_forum">Fórum</string>
+    <string name="link_brana">Brána</string>
 
     <!-- In-app browser -->
     <string name="browser_authorizing">Připravuji relaci…</string>

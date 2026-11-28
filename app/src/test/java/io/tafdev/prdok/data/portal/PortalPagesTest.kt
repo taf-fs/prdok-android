@@ -39,4 +39,21 @@ class PortalPagesTest {
         assertEquals(PortalPage("https://forum.example/", needsSession = false), pages.forum)
         assertEquals("https://portal.example/", pages.sessionScope)
     }
+
+    @Test
+    fun `brana is built from lidid and lidids, url-encoded, without a session`() {
+        assertEquals(
+            PortalPage("https://portal.example/brana/?id=5&ids=a%26b%3Dc", needsSession = false),
+            pages.brana(io.tafdev.prdok.data.account.BranaCredentials("5", "a&b=c")),
+        )
+    }
+
+    @Test
+    fun `online vrchni opens the stored url whole`() {
+        val url = "https://vrchni.example/vrchni.php?id=12&auth=x9"
+        assertEquals(
+            PortalPage(url, needsSession = false),
+            pages.onlineVrchni(io.tafdev.prdok.data.account.OnlineVrchniLink(url, "nick")),
+        )
+    }
 }
