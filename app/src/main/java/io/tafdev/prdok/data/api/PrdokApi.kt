@@ -45,13 +45,15 @@ sealed class RemoveOfferOutcome {
 sealed class LinkOutcome {
     /**
      * Success is decided solely by non-empty `ulozsi.zamid` + `ulozsi.zamids`.
-     * [provoz] and [lidauths] are null when the server sent them empty.
+     * [provoz] and [lidauths] are null when the server sent them empty. [account] carries the
+     * account links, which the linking response already includes.
      */
     data class Linked(
         val zamid: String,
         val zamids: String,
         val provoz: String?,
         val lidauths: String?,
+        val account: AccountUpdate = AccountUpdate.NONE,
     ) : LinkOutcome()
 
     /** Wrong id/ids, no email on file, etc. — the reason is in [serverMessage]. */
@@ -139,6 +141,7 @@ class PrdokApi(
                 zamids = zamids,
                 provoz = envelope.ulozsi["provoz"]?.takeIf { it.isNotBlank() },
                 lidauths = envelope.ulozsi["lidauths"]?.takeIf { it.isNotBlank() },
+                account = AccountUpdate.from(envelope),
             )
         } else {
             LinkOutcome.Failed(envelope.errText.ifBlank { "Pairing was refused by the server" })

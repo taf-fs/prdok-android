@@ -1,5 +1,6 @@
 package io.tafdev.prdok.data.pairing
 
+import io.tafdev.prdok.data.account.AccountStateStore
 import io.tafdev.prdok.data.api.LinkOutcome
 import io.tafdev.prdok.data.api.PrdokApi
 import io.tafdev.prdok.data.api.PrdokApiException
@@ -22,6 +23,8 @@ class PairingManager(
     private val api: PrdokApi,
     private val store: PairingStore,
     private val pairingInitKey: String,
+    /** The account links tied to the person; replaced on pairing, wiped on unpair. */
+    private val accountStore: AccountStateStore,
     /** Drops cached server data; run on unpair and on a successful (re-)pair so no account's data leaks into another's. */
     private val purgeCaches: suspend () -> Unit = {},
 ) {
@@ -35,6 +38,10 @@ class PairingManager(
             when (val outcome = api.linkDevice(klic, credentials)) {
                 is LinkOutcome.Linked -> {
                     purgeCaches()
+                    accountStore.clear()
+                    accountStore.apply(outcome.account)
+                    // Saved last: the pairing appearing is what opens the main UI, and by then
+                    // the account links should already be in place.
                     store.save(
                         Pairing(
                             klic = klic,
@@ -62,6 +69,7 @@ class PairingManager(
         val current = store.pairing.first() ?: return
         api.unpair(current.klic, current.provoz)
         store.clear()
+        accountStore.clear()
         purgeCaches()
     }
 }

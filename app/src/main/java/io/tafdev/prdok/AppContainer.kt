@@ -70,7 +70,7 @@ class AppContainer(context: Context) {
     private val webCookies = WebViewSessionCookieJar()
     val portalSession = PortalSession(httpClient, portalPages, pairingStore, webCookies)
     val pairingManager = PairingManager(
-        api, pairingStore, BuildConfig.PAIRING_INIT_KEY,
+        api, pairingStore, BuildConfig.PAIRING_INIT_KEY, accountStore,
         purgeCaches = {
             shiftRepository.clearCache()
             openDaysRepository.clearCache()

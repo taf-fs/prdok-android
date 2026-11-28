@@ -1,5 +1,9 @@
 package io.tafdev.prdok.data.pairing
 
+import io.tafdev.prdok.data.account.AccountState
+import io.tafdev.prdok.data.account.BranaCredentials
+import io.tafdev.prdok.data.account.FakeAccountStateStore
+import io.tafdev.prdok.data.account.OnlineVrchniLink
 import io.tafdev.prdok.data.api.PrdokApi
 import io.tafdev.prdok.data.model.Credentials
 import kotlinx.coroutines.runBlocking
@@ -16,6 +20,7 @@ class PairingManagerTest {
 
     private lateinit var server: MockWebServer
     private lateinit var store: FakePairingStore
+    private lateinit var accountStore: FakeAccountStateStore
     private lateinit var manager: PairingManager
     private var purgeCount = 0
 
@@ -26,10 +31,12 @@ class PairingManagerTest {
         server = MockWebServer()
         server.start()
         store = FakePairingStore()
+        accountStore = FakeAccountStateStore()
         manager = PairingManager(
             api = PrdokApi(server.url("/").toString().trimEnd('/')),
             store = store,
             pairingInitKey = "INIT-KEY",
+            accountStore = accountStore,
             purgeCaches = { purgeCount++ },
         )
     }
@@ -159,5 +166,49 @@ class PairingManagerTest {
         enqueue("""{"ulozsi":[],"err":["Aplikace odpárována."]}""")
         manager.unpair()
         assertEquals(2, purgeCount)
+    }
+
+    @Test
+    fun `pairing replaces the previous person's account links with the new ones`() = runBlocking {
+        accountStore.current.value = AccountState(
+            onlineVrchni = OnlineVrchniLink("https://v.example/old", null),
+            brana = BranaCredentials("1", "old"),
+        )
+        enqueue(initResponse)
+        enqueue("""{"ulozsi":{"zamid":"99","zamids":"s","lidid":"","lidids":""},"err":[],"onlinevrchni":{"url":"https://v.example/new","id":3,"jmeno":"N"}}""")
+        manager.pair(typed)
+
+        assertEquals(
+            AccountState(onlineVrchni = OnlineVrchniLink("https://v.example/new", "N"), brana = null),
+            accountStore.current.value,
+        )
+    }
+
+    @Test
+    fun `pairing without account fields in the response leaves no old links behind`() = runBlocking {
+        accountStore.current.value = AccountState(brana = BranaCredentials("1", "old"))
+        enqueue(initResponse)
+        enqueue("""{"ulozsi":{"zamid":"99","zamids":"s"},"err":[]}""")
+        manager.pair(typed)
+        assertEquals(AccountState.EMPTY, accountStore.current.value)
+    }
+
+    @Test
+    fun `a failed pairing keeps the account links`() = runBlocking {
+        val existing = AccountState(brana = BranaCredentials("1", "kept"))
+        accountStore.current.value = existing
+        enqueue(initResponse)
+        enqueue("""{"ulozsi":[],"err":["nenalezen zaměstnanec."]}""")
+        manager.pair(typed)
+        assertEquals(existing, accountStore.current.value)
+    }
+
+    @Test
+    fun `unpair clears the account links`() = runBlocking {
+        store.state.value = Pairing("7abc", "99", "s", "testprovoz", "id=1&ids=x")
+        accountStore.current.value = AccountState(brana = BranaCredentials("1", "x"))
+        enqueue("""{"ulozsi":[],"err":["Aplikace odpárována."]}""")
+        manager.unpair()
+        assertEquals(AccountState.EMPTY, accountStore.current.value)
     }
 }
