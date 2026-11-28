@@ -66,7 +66,12 @@ class ApiEnvelope private constructor(
 
         private fun parseUlozsi(element: JsonElement?): Map<String, String> = when (element) {
             is JsonObject -> element.mapValues { (_, value) ->
-                (value as? JsonPrimitive)?.content ?: value.toString()
+                when (value) {
+                    // JsonNull's content is the text "null", which would read as a real value.
+                    JsonNull -> ""
+                    is JsonPrimitive -> value.content
+                    else -> value.toString()
+                }
             }
             else -> emptyMap()
         }
