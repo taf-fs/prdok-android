@@ -236,10 +236,12 @@ class PrdokApi(
                 "do" to String.format(Locale.ROOT, "%02d:00:00", endHour),
             ),
         )
+        // `err` may come as a string or an array, so each line is matched on its own.
+        val lines = envelope.errMessages
         val message = envelope.errText
         return when {
-            message == ServerStrings.OFFER_SAVED -> OfferOutcome.Saved
-            message.contains(ServerStrings.OFFER_REJECTED_FRAGMENT, ignoreCase = true) ->
+            ServerStrings.OFFER_SAVED in lines -> OfferOutcome.Saved
+            lines.any { it.contains(ServerStrings.OFFER_REJECTED_FRAGMENT, ignoreCase = true) } ->
                 OfferOutcome.Rejected(message)
             else -> OfferOutcome.Unexpected(message)
         }
@@ -252,9 +254,10 @@ class PrdokApi(
             akce = "smazatmoznost",
             extras = mapOf("smenaid" to shiftId.toString()),
         )
-        return when (envelope.errText) {
-            ServerStrings.OFFER_REMOVED -> RemoveOfferOutcome.Removed
-            ServerStrings.OFFER_NOT_FOUND -> RemoveOfferOutcome.NotFound
+        val lines = envelope.errMessages
+        return when {
+            ServerStrings.OFFER_REMOVED in lines -> RemoveOfferOutcome.Removed
+            ServerStrings.OFFER_NOT_FOUND in lines -> RemoveOfferOutcome.NotFound
             else -> RemoveOfferOutcome.Unexpected(envelope.errText)
         }
     }

@@ -108,6 +108,14 @@ class PrdokApiTest {
     }
 
     @Test
+    fun `offer outcomes also match the array err of the v2 backend`() = runBlocking {
+        enqueue("""{"ulozsi":[],"err":["ukládám možnost."]}""")
+        assertEquals(OfferOutcome.Saved, api.offerShift("k", "testprovoz", java.time.LocalDate.of(2026, 9, 1), 16, 25))
+        enqueue("""{"ulozsi":[],"err":["Odmítám zapsat. změny do data 2026-08-20 jsou již zablokované!"]}""")
+        assertTrue(api.offerShift("k", "testprovoz", java.time.LocalDate.of(2026, 8, 10), 16, 24) is OfferOutcome.Rejected)
+    }
+
+    @Test
     fun `offer freeze rejection is detected by fragment`() = runBlocking {
         enqueue("""{"ulozsi":[],"err":"Odmítám zapsat. změny do data 2026-08-20 jsou již zablokované!"}""")
         val outcome = api.offerShift("k", "testprovoz", java.time.LocalDate.of(2026, 8, 10), 16, 24)
@@ -128,6 +136,9 @@ class PrdokApiTest {
     @Test
     fun `remove offer outcomes`() = runBlocking {
         enqueue("""{"ulozsi":[],"err":"mažu možnost."}""")
+        assertEquals(RemoveOfferOutcome.Removed, api.removeOffer("k", "testprovoz", 73084))
+        // the v2 backend sends the same text as an array
+        enqueue("""{"ulozsi":[],"err":["mažu možnost."]}""")
         assertEquals(RemoveOfferOutcome.Removed, api.removeOffer("k", "testprovoz", 73084))
 
         enqueue("""{"ulozsi":[],"err":"nevidím možnost ke smazání."}""")

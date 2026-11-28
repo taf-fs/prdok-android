@@ -17,8 +17,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * plus action-specific top-level fields (`smeny`, `mojedata`, ...). Two fields change
  * their JSON *type* between actions, so they are decoded leniently here:
  *
- * - `err` is usually an array of strings, but a plain string for `pridatmoznost`,
- *   `smazatmoznost`, and the "no employee" gate.
+ * - `err` is usually an array of strings, but a plain string in some branches (the
+ *   "no employee" gate, and older backends for `pridatmoznost` / `smazatmoznost`).
  * - `ulozsi` is an object when non-empty but an empty array `[]` when empty
  *   (a PHP-ism: empty associative arrays serialize as `[]`).
  *
