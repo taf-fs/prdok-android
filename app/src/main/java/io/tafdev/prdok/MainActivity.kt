@@ -72,7 +72,7 @@ private fun PrdokRoot(container: AppContainer) {
         }
         is RootState.Ready -> {
             if (state.pairing == null) {
-                Themed(themePreference) { SetupFlow(container.pairingManager) }
+                Themed(themePreference) { SetupFlow(container.pairingManager, container.pairingClipboard) }
             } else {
                 MainScreen(container, state.pairing, themePreference)
             }

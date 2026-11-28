@@ -23,6 +23,8 @@
     <string name="qr_connecting">Connecting…</string>
     <string name="qr_camera_needed">Prdok needs camera access to scan the QR code.</string>
     <string name="error_invalid_qr">That QR code isn\'t a pairing code.</string>
+    <string name="setup_connect_paste">Paste pairing key</string>
+    <string name="error_key_not_recognised">The pasted key wasn\'t recognised. Try copying it again on the employee site.</string>
 
     <!-- Tabs -->
     <string name="tab_today">Today</string>

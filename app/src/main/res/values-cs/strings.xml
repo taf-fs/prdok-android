@@ -23,6 +23,8 @@
     <string name="qr_connecting">Připojuji…</string>
     <string name="qr_camera_needed">Prdok potřebuje přístup k fotoaparátu, aby mohl naskenovat QR kód.</string>
     <string name="error_invalid_qr">Tohle není párovací QR kód.</string>
+    <string name="setup_connect_paste">Vložit propojovací klíč</string>
+    <string name="error_key_not_recognised">Vložený klíč nebyl rozpoznán. Zkus ho zkopírovat znovu na zaměstnaneckém webu.</string>
 
     <!-- Tabs -->
     <string name="tab_today">Dnes</string>

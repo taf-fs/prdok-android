@@ -3,6 +3,7 @@ package io.tafdev.prdok.data.pairing
 import io.tafdev.prdok.data.model.Credentials
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PairingInputTest {
@@ -82,5 +83,52 @@ class PairingInputTest {
         assertEquals(expected, PairingInput.parse("zapp|klic|testprovoz_zamestnanci|42|s3cr3t|testprovoz"))
         assertEquals(expected, PairingInput.parse("https://x.y/p?id=42&ids=s3cr3t&provoz=testprovoz"))
         assertNull(PairingInput.parse("garbage"))
+    }
+
+    // -- pasted pairing key --------------------------------------------------
+
+    @Test
+    fun `a six part key is accepted verbatim with provoz from part six`() {
+        val key = "zapp|klic|cp_zamestnanci|1|a1B2c3|cp"
+        assertEquals(PairingRequest.WithKey(key, "cp"), PairingInput.fromPastedKey(key))
+    }
+
+    @Test
+    fun `surrounding whitespace and newlines are trimmed`() {
+        val key = "zapp|klic|cp_zamestnanci|0|code|cp"
+        assertEquals(key, PairingInput.fromPastedKey(" \n$key\r\n ")?.payload)
+    }
+
+    @Test
+    fun `anything but the whole six part key is rejected`() {
+        listOf(
+            "",
+            "   ",
+            "zapp|par|code",
+            "zapp|klic|cp_zamestnanci|0|code",
+            "zapp|klic|cp_zamestnanci|0|code|cp|extra",
+            "zapp|klic|cp_zamestnanci||code|cp",
+            "zapp|klic|cp_zamestnanci|0|co de|cp",
+            "zapp|klic|cp_zamestnanci|0|co\u00a0de|cp",
+            "zapp|klic|cp_zamestnanci|0|code|cp|",
+            "nope|klic|cp_zamestnanci|0|code|cp",
+            "Here is my key: zapp|klic|cp_zamestnanci|0|code|cp",
+            "https://example.com/?id=1&ids=2&provoz=cp",
+        ).forEach { text -> assertNull(text, PairingInput.fromPastedKey(text)) }
+    }
+
+    @Test
+    fun `a key longer than 256 characters is rejected`() {
+        val prefix = "zapp|klic|cp_zamestnanci|0|"
+        val fits = prefix + "c".repeat(256 - prefix.length - 3) + "|cp"
+        assertEquals(256, fits.length)
+        assertEquals(fits, PairingInput.fromPastedKey(fits)?.payload)
+        assertNull(PairingInput.fromPastedKey(prefix + "c".repeat(256 - prefix.length - 2) + "|cp"))
+    }
+
+    @Test
+    fun `the payload does not show in toString`() {
+        val request = PairingInput.fromPastedKey("zapp|klic|cp_zamestnanci|0|secretcode|cp")!!
+        assertTrue(!request.toString().contains("secretcode"))
     }
 }

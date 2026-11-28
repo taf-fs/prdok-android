@@ -3,6 +3,23 @@ package io.tafdev.prdok.data.pairing
 import io.tafdev.prdok.data.model.Credentials
 import java.net.URLDecoder
 
+/** What a pairing attempt sends to the server. */
+sealed interface PairingRequest {
+    /** Facility the device is registered under; known before pairing starts. */
+    val provoz: String
+
+    /** Employee id and secret, from which the linking request is built. */
+    data class WithCredentials(val credentials: Credentials) : PairingRequest {
+        override val provoz get() = credentials.provoz
+    }
+
+    /** A pairing key copied from the employee site, forwarded to the server verbatim. */
+    data class WithKey(val payload: String, override val provoz: String) : PairingRequest {
+        // The payload holds a one-time code, so it must never end up in a log.
+        override fun toString() = "WithKey(provoz=$provoz)"
+    }
+}
+
 /**
  * Turns the three accepted pairing inputs into [Credentials]:
  *
@@ -48,4 +65,22 @@ object PairingInput {
 
     /** For scanned/pasted text of unknown shape: tries QR format first, then link. */
     fun parse(text: String): Credentials? = fromQr(text) ?: fromLink(text)
+
+    /**
+     * A pairing key copied from the employee site: the whole text must be
+     * `zapp|klic|<table>|<placeholder>|<one-time code>|<provoz>`, with no empty parts and no
+     * whitespace inside. Only the six-part form counts; part 6 is the facility. The parts are
+     * not interpreted further, because the server tells the variants apart.
+     */
+    fun fromPastedKey(text: String): PairingRequest.WithKey? {
+        val payload = text.trim()
+        if (payload.length > MAX_KEY_LENGTH || !PAIRING_KEY.matches(payload)) return null
+        return PairingRequest.WithKey(payload, provoz = payload.substringAfterLast('|'))
+    }
+
+    private const val MAX_KEY_LENGTH = 256
+
+    // \p{Z} adds Unicode spaces, such as a non-breaking one. Keep to syntax that the device's
+    // regex engine accepts too: it is not the one the desktop JVM uses in unit tests.
+    private val PAIRING_KEY = Regex("""zapp(\|[^|\s\p{Z}]+){5}""")
 }

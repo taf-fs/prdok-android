@@ -168,6 +168,37 @@ class PairingManagerTest {
         assertEquals(2, purgeCount)
     }
 
+    // -- pasted pairing key --------------------------------------------------
+
+    private val pastedKey = "zapp|klic|cp_zamestnanci|0|one-time-code|cp"
+
+    @Test
+    fun `a pasted key is forwarded verbatim with provoz from part six`() = runBlocking {
+        enqueue(initResponse)
+        enqueue("""{"ulozsi":{"zamid":"99","zamids":"s"},"err":[]}""")
+
+        val request = PairingInput.fromPastedKey("  $pastedKey\n")!!
+        assertEquals(PairingResult.Success, manager.pair(request))
+
+        val step1 = server.takeRequest().body.readUtf8()
+        assertTrue(step1.contains("akce=init"))
+        assertTrue(step1.contains("provoz=cp"))
+        val step2 = java.net.URLDecoder.decode(server.takeRequest().body.readUtf8(), "UTF-8")
+        assertTrue(step2.contains("klic=7abc"))
+        assertTrue(step2.contains("akce=propojit_klicem"))
+        assertTrue(step2.contains("parametr=$pastedKey&"))
+        assertEquals("cp", store.state.value?.provoz)
+    }
+
+    @Test
+    fun `an already used key fails with the server text`() = runBlocking {
+        enqueue(initResponse)
+        enqueue("""{"ulozsi":[],"err":["Propojovací kód byl již použit."]}""")
+        val result = manager.pair(PairingInput.fromPastedKey(pastedKey)!!)
+        assertEquals(PairingResult.Failure("Propojovací kód byl již použit."), result)
+        assertNull(store.state.value)
+    }
+
     @Test
     fun `pairing replaces the previous person's account links with the new ones`() = runBlocking {
         accountStore.current.value = AccountState(

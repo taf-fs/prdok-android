@@ -13,8 +13,10 @@ import io.tafdev.prdok.data.breaktimer.DataStoreBreakTimerStore
 import io.tafdev.prdok.data.export.ContentResolverCalendarStore
 import io.tafdev.prdok.data.export.ShiftCalendarExporter
 import io.tafdev.prdok.data.pairing.DataStorePairingStore
+import io.tafdev.prdok.data.pairing.PairingClipboard
 import io.tafdev.prdok.data.pairing.PairingManager
 import io.tafdev.prdok.data.pairing.PairingStore
+import io.tafdev.prdok.data.pairing.SystemPairingClipboard
 import io.tafdev.prdok.data.portal.PortalPages
 import io.tafdev.prdok.data.profile.ProfileRepository
 import io.tafdev.prdok.data.portal.PortalSession
@@ -42,6 +44,7 @@ class AppContainer(context: Context) {
     // The Online vrchní and Brána links, which belong to the person and go with the pairing.
     val accountStore: AccountStateStore = EncryptedAccountStateStore(context)
     val accountRefresher = AccountRefresher(api, pairingStore, accountStore)
+    val pairingClipboard: PairingClipboard = SystemPairingClipboard(context)
     // Kept apart from the pairing: unpairing wipes credentials, but the set theme should stay
     val settingsStore: SettingsStore = DataStoreSettingsStore(context)
     val updateChecker = UpdateChecker(

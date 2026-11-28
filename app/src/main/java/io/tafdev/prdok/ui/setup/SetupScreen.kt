@@ -38,6 +38,7 @@ import io.tafdev.prdok.R
 fun SetupScreen(
     onConnect: () -> Unit,
     onConnectWithQr: () -> Unit,
+    isConnecting: Boolean,
     modifier: Modifier = Modifier,
 ) {
     // A tablet or TV without any camera has nothing to scan with, so it only gets the form.
@@ -88,6 +89,7 @@ fun SetupScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(
                     onClick = onConnect,
+                    enabled = !isConnecting,
                     shape = RoundedCornerShape(16.dp),
                     contentPadding = PaddingValues(vertical = 8.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -100,6 +102,7 @@ fun SetupScreen(
                 if (hasCamera) {
                     TextButton(
                         onClick = onConnectWithQr,
+                        enabled = !isConnecting,
                         contentPadding = PaddingValues(vertical = 8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -112,5 +115,8 @@ fun SetupScreen(
                 }
             }
         }
+
+        // Surface stacks its children, so this covers the whole screen while pairing runs.
+        if (isConnecting) ConnectingOverlay()
     }
 }

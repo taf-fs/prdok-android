@@ -3,8 +3,11 @@ package io.tafdev.prdok.ui.setup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.tafdev.prdok.data.model.Credentials
+import io.tafdev.prdok.data.pairing.ClipboardText
+import io.tafdev.prdok.data.pairing.PairingClipboard
 import io.tafdev.prdok.data.pairing.PairingInput
 import io.tafdev.prdok.data.pairing.PairingManager
+import io.tafdev.prdok.data.pairing.PairingRequest
 import io.tafdev.prdok.data.pairing.PairingResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +24,9 @@ sealed class PairingError {
     data object MissingFields : PairingError()
     data object InvalidLink : PairingError()
     data object InvalidQr : PairingError()
+
+    /** The clipboard held no text, or text that is not a pairing key. */
+    data object KeyNotRecognised : PairingError()
     data class Server(val message: String) : PairingError()
 }
 
@@ -29,7 +35,10 @@ data class PairingUiState(
     val error: PairingError? = null,
 )
 
-class PairingViewModel(private val pairingManager: PairingManager) : ViewModel() {
+class PairingViewModel(
+    private val pairingManager: PairingManager,
+    private val clipboard: PairingClipboard,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PairingUiState())
     val uiState: StateFlow<PairingUiState> = _uiState.asStateFlow()
@@ -62,16 +71,41 @@ class PairingViewModel(private val pairingManager: PairingManager) : ViewModel()
         pair(credentials)
     }
 
+    /**
+     * Pairs with a key the user copied on the employee site. Call only from a tap on a button
+     * that asks for it: this is the one place the clipboard is read.
+     *
+     * Returns false when the clipboard holds no pairing key. Nothing is reported then, because
+     * what that means depends on the button that was tapped.
+     */
+    fun pairWithClipboard(): Boolean {
+        if (_uiState.value.isLoading) return true
+        val clip = clipboard.read() ?: return false
+        val request = PairingInput.fromPastedKey(clip.text) ?: return false
+        pair(request, usedClip = clip)
+        return true
+    }
+
+    fun reportKeyNotRecognised() {
+        _uiState.update { it.copy(error = PairingError.KeyNotRecognised) }
+    }
+
     fun dismissError() {
         _uiState.update { it.copy(error = null) }
     }
 
-    private fun pair(credentials: Credentials) {
+    private fun pair(credentials: Credentials) = pair(PairingRequest.WithCredentials(credentials))
+
+    /** [usedClip] is the clipboard text the key came from; it is removed once the key is used up. */
+    private fun pair(request: PairingRequest, usedClip: ClipboardText? = null) {
         if (_uiState.value.isLoading) return
+        // Busy before the request starts: a key's one-time code is spent by the first attempt,
+        // so a second one in flight would only fail confusingly.
+        _uiState.value = PairingUiState(isLoading = true)
         viewModelScope.launch {
-            _uiState.value = PairingUiState(isLoading = true)
             val startedAt = System.currentTimeMillis()
-            val result = pairingManager.pair(credentials)
+            val result = pairingManager.pair(request)
+            if (result == PairingResult.Success && usedClip != null) clipboard.clearIfUnchanged(usedClip)
 
             // Minimum spinner duration so fast networks don't produce a flicker.
             val elapsed = System.currentTimeMillis() - startedAt

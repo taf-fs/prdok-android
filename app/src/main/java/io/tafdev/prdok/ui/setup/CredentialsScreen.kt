@@ -37,7 +37,8 @@ import io.tafdev.prdok.R
 import io.tafdev.prdok.ui.common.DripLoadingAnimation
 
 /**
- * Credentials form with two modes: the three typed fields, or a pasted pairing link.
+ * Credentials form with two modes: the three typed fields, or a pasted pairing link. A pairing
+ * key copied on the employee site can be pasted from here too.
  * All state lives in [PairingViewModel]; this composable only renders and forwards events.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,6 +153,15 @@ fun CredentialsScreen(
                         )
                     )
                 }
+
+                TextButton(
+                    // The user asked for a paste here, so say when there was nothing to use.
+                    onClick = { if (!viewModel.pairWithClipboard()) viewModel.reportKeyNotRecognised() },
+                    enabled = !uiState.isLoading,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Text(stringResource(R.string.setup_connect_paste))
+                }
             }
 
             if (uiState.isLoading) {
@@ -167,5 +177,6 @@ internal fun pairingErrorMessage(error: PairingError): String = when (error) {
     PairingError.MissingFields -> stringResource(R.string.error_missing_fields)
     PairingError.InvalidLink -> stringResource(R.string.error_invalid_link)
     PairingError.InvalidQr -> stringResource(R.string.error_invalid_qr)
+    PairingError.KeyNotRecognised -> stringResource(R.string.error_key_not_recognised)
     is PairingError.Server -> stringResource(R.string.error_pairing_failed, error.message)
 }

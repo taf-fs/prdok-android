@@ -321,7 +321,7 @@ private fun scannerCorners(box: Rect, radius: Float, length: Float): Path {
 
 /** A dimmed screen with the drip mark on a card while the pairing runs. */
 @Composable
-private fun ConnectingOverlay() {
+internal fun ConnectingOverlay() {
     Box(
         modifier = Modifier
             .fillMaxSize()

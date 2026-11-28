@@ -29,13 +29,20 @@ class PairingManager(
     private val purgeCaches: suspend () -> Unit = {},
 ) {
 
-    suspend fun pair(credentials: Credentials): PairingResult {
+    suspend fun pair(credentials: Credentials): PairingResult =
+        pair(PairingRequest.WithCredentials(credentials))
+
+    suspend fun pair(request: PairingRequest): PairingResult {
         return try {
             // Step 1: the bootstrap key makes the server register a fresh device and hand back its real key.
-            val klic = api.initDevice(pairingInitKey, credentials.provoz)
+            val klic = api.initDevice(pairingInitKey, request.provoz)
 
             // Step 2: link that device to the employee account.
-            when (val outcome = api.linkDevice(klic, credentials)) {
+            val outcome = when (request) {
+                is PairingRequest.WithCredentials -> api.linkDevice(klic, request.credentials)
+                is PairingRequest.WithKey -> api.linkDevice(klic, request.provoz, parametr = request.payload)
+            }
+            when (outcome) {
                 is LinkOutcome.Linked -> {
                     purgeCaches()
                     accountStore.clear()
@@ -47,7 +54,7 @@ class PairingManager(
                             klic = klic,
                             id = outcome.zamid,
                             ids = outcome.zamids,
-                            provoz = outcome.provoz ?: credentials.provoz,
+                            provoz = outcome.provoz ?: request.provoz,
                             skladnik = outcome.lidauths,
                         )
                     )

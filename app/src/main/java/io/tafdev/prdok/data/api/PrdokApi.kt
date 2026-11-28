@@ -131,7 +131,15 @@ class PrdokApi(
             credentials.ids,
             credentials.provoz,
         ).joinToString("|")
-        val envelope = call(klic, credentials.provoz, akce = "propojit_klicem", parametr = parametr)
+        return linkDevice(klic, credentials.provoz, parametr)
+    }
+
+    /**
+     * `akce=propojit_klicem` with a ready-made [parametr], such as a pairing key copied from the
+     * employee site. Its one-time code is consumed on success, so it is sent exactly as given.
+     */
+    suspend fun linkDevice(klic: String, provoz: String, parametr: String): LinkOutcome {
+        val envelope = call(klic, provoz, akce = "propojit_klicem", parametr = parametr)
 
         val zamid = envelope.ulozsi["zamid"]
         val zamids = envelope.ulozsi["zamids"]
