@@ -15,6 +15,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -176,7 +177,12 @@ class PrdokApi(
             extras = mapOf("kdy" to month.format(MONTH_FORMAT)),
         )
         requireEmployee(envelope)
-        return ShiftParser.parseShifts(envelope["smeny"])
+        // A response without the roster is a failure, not a month with no shifts.
+        val smeny = envelope["smeny"]
+        if ((smeny as? JsonObject)?.get("plan") !is JsonArray) {
+            throw PrdokApiException("The response has no shifts")
+        }
+        return ShiftParser.parseShifts(smeny)
     }
 
     /** `akce=smeny_handl` — open shifts available for pick-up. */
