@@ -1,6 +1,7 @@
 package io.tafdev.prdok.data.export
 
 import io.tafdev.prdok.data.model.Shift
+import java.time.Instant
 
 enum class ExportMode {
     /** Create events for shifts that have none; leave everything already there alone. */
@@ -14,6 +15,9 @@ sealed class ExportOperation {
     data class Create(val shift: Shift) : ExportOperation()
     data class Update(val eventId: Long, val shift: Shift) : ExportOperation()
     data class Delete(val eventId: Long) : ExportOperation()
+
+    /** Move an event to its shift's new times without touching anything else on it. */
+    data class Reschedule(val eventId: Long, val shift: Shift) : ExportOperation()
 }
 
 data class ExportSummary(val created: Int, val updated: Int, val deleted: Int, val skipped: Int)
@@ -41,6 +45,35 @@ object ExportPlanner {
                 eventId == null -> operations += ExportOperation.Create(shift)
                 mode == ExportMode.SYNC -> operations += ExportOperation.Update(eventId, shift)
                 // ADD_ONLY and already exported: skipped, which the summary counts below.
+            }
+        }
+        return operations
+    }
+
+    /**
+     * What a sync nobody asked for may do: only events and shifts that have not finished yet
+     * are touched, and an event is rewritten only when its shift's times changed.
+     */
+    fun planAutomatic(planned: List<Shift>, existing: List<ExportedEvent>, now: Instant): List<ExportOperation> {
+        val shiftById = planned.associateBy { it.id }
+        val exportedIds = existing.map { it.shiftId }.toSet()
+        val operations = mutableListOf<ExportOperation>()
+
+        for (event in existing) {
+            val shift = shiftById[event.shiftId]
+            if (shift == null) {
+                if (event.end > now) operations += ExportOperation.Delete(event.eventId)
+                continue
+            }
+            val end = shift.end.toInstant()
+            val moved = event.start != shift.start.toInstant() || event.end != end
+            if (moved && maxOf(event.end, end) > now) {
+                operations += ExportOperation.Reschedule(event.eventId, shift)
+            }
+        }
+        for (shift in planned.sortedBy { it.start }) {
+            if (shift.id !in exportedIds && shift.end.toInstant() > now) {
+                operations += ExportOperation.Create(shift)
             }
         }
         return operations

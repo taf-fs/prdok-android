@@ -96,6 +96,8 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         scope.launch { container.accountRefresher.refresh() }
+        // Exported months follow the roster without the user asking.
+        scope.launch { container.shiftCalendarExporter.syncExportedMonths() }
     }
 
     // Held up here, above the tabs and above Settings, so the page survives switching away.

@@ -11,6 +11,7 @@ import io.tafdev.prdok.data.breaktimer.AlarmManagerBreakAlarmScheduler
 import io.tafdev.prdok.data.breaktimer.BreakTimerManager
 import io.tafdev.prdok.data.breaktimer.DataStoreBreakTimerStore
 import io.tafdev.prdok.data.export.ContentResolverCalendarStore
+import io.tafdev.prdok.data.export.DataStoreExportRecordStore
 import io.tafdev.prdok.data.export.ShiftCalendarExporter
 import io.tafdev.prdok.data.pairing.DataStorePairingStore
 import io.tafdev.prdok.data.pairing.PairingClipboard
@@ -65,9 +66,11 @@ class AppContainer(context: Context) {
     val bonusRepository = BonusRepository(api, pairingStore, File(cacheDir, "bonus"))
     val freeShiftRepository = FreeShiftRepository(api, pairingStore)
     val profileRepository = ProfileRepository(api, pairingStore)
+    private val exportRecords = DataStoreExportRecordStore(context)
     val shiftCalendarExporter = ShiftCalendarExporter(
         shiftRepository,
         ContentResolverCalendarStore(context.contentResolver),
+        exportRecords,
     )
     val portalPages = PortalPages(BuildConfig.API_BASE_URL, BuildConfig.EMPLOYEE_PORTAL_URL)
     private val webCookies = WebViewSessionCookieJar()
@@ -78,6 +81,7 @@ class AppContainer(context: Context) {
             shiftRepository.clearCache()
             openDaysRepository.clearCache()
             bonusRepository.clearCache()
+            exportRecords.clear()
             webCookies.clearAll()
         },
     )

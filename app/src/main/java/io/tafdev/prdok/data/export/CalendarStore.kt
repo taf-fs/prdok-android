@@ -12,7 +12,7 @@ data class DeviceCalendar(
 )
 
 /** An event this app wrote earlier, recognised by the shift-id marker in its description. */
-data class ExportedEvent(val eventId: Long, val shiftId: Int)
+data class ExportedEvent(val eventId: Long, val shiftId: Int, val start: Instant, val end: Instant)
 
 /** Everything a calendar event needs to be written or rewritten from a shift. */
 data class EventDraft(
@@ -26,7 +26,7 @@ data class EventDraft(
 class CalendarAccessException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * The device calendar, reduced to the five things the exporter needs. An interface so the
+ * The device calendar, reduced to the six things the exporter needs. An interface so the
  * exporter can be driven by a fake in unit tests, where there is no ContentResolver.
  */
 interface CalendarStore {
@@ -38,6 +38,9 @@ interface CalendarStore {
     /** Returns the new event's id. */
     suspend fun insert(calendarId: Long, draft: EventDraft): Long
     suspend fun update(eventId: Long, draft: EventDraft)
+
+    /** Moves an event to the shift's times, keeping its title and reminders. */
+    suspend fun reschedule(eventId: Long, shift: Shift)
     suspend fun delete(eventId: Long)
 
     companion object {

@@ -16,11 +16,15 @@ class ExportPlannerTest {
         end = ZonedDateTime.of(2026, 9, day, 23, 0, 0, 0, PragueTime.ZONE),
     )
 
+    /** An event matching [shift]'s times, as an earlier export would have left it. */
+    private fun event(eventId: Long, shift: Shift) =
+        ExportedEvent(eventId, shift.id, shift.start.toInstant(), shift.end.toInstant())
+
     private val planned = listOf(shift(3, 20), shift(1, 5), shift(2, 12))
 
     @Test
     fun `add-only creates the missing shifts in date order and skips exported ones`() {
-        val existing = listOf(ExportedEvent(eventId = 900, shiftId = 2))
+        val existing = listOf(event(900, shift(2, 12)))
 
         val ops = ExportPlanner.plan(planned, existing, ExportMode.ADD_ONLY)
 
@@ -31,8 +35,8 @@ class ExportPlannerTest {
     @Test
     fun `sync rewrites existing, deletes orphans and creates the rest`() {
         val existing = listOf(
-            ExportedEvent(eventId = 900, shiftId = 2),
-            ExportedEvent(eventId = 901, shiftId = 77), // no longer planned
+            event(900, shift(2, 12)),
+            event(901, shift(77, 14)), // no longer planned
         )
 
         val ops = ExportPlanner.plan(planned, existing, ExportMode.SYNC)
@@ -54,6 +58,39 @@ class ExportPlannerTest {
         for (mode in ExportMode.entries) {
             assertEquals(emptyList<ExportOperation>(), ExportPlanner.plan(emptyList(), emptyList(), mode))
         }
+    }
+
+    @Test
+    fun `automatic sync moves, adds and removes only what changed`() {
+        val existing = listOf(
+            event(900, shift(2, 12)), // unchanged
+            event(901, shift(3, 19)), // the shift has moved to the 20th
+            event(902, shift(77, 14)), // given away
+        )
+
+        val ops = ExportPlanner.planAutomatic(planned, existing, shift(0, 1).start.toInstant())
+
+        assertEquals(
+            listOf(
+                ExportOperation.Reschedule(901, shift(3, 20)),
+                ExportOperation.Delete(902),
+                ExportOperation.Create(shift(1, 5)),
+            ),
+            ops,
+        )
+    }
+
+    @Test
+    fun `automatic sync leaves finished shifts alone`() {
+        val existing = listOf(
+            event(901, shift(2, 11)), // differs from the roster, but both are over
+            event(902, shift(77, 4)), // gone from the roster, but over
+        )
+
+        val ops = ExportPlanner.planAutomatic(planned, existing, shift(0, 15).start.toInstant())
+
+        // Shift 1 on the 5th is over too, so only the one on the 20th is added.
+        assertEquals(listOf(ExportOperation.Create(shift(3, 20))), ops)
     }
 
     @Test

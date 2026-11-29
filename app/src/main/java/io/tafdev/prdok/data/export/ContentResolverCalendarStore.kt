@@ -7,6 +7,7 @@ import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Reminders
 import io.tafdev.prdok.data.model.PragueTime
+import io.tafdev.prdok.data.model.Shift
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,7 +47,7 @@ class ContentResolverCalendarStore(private val resolver: ContentResolver) : Cale
     }
 
     override suspend fun exportedEvents(calendarId: Long, from: Instant, to: Instant): List<ExportedEvent> = io {
-        val projection = arrayOf(Events._ID, Events.DESCRIPTION)
+        val projection = arrayOf(Events._ID, Events.DESCRIPTION, Events.DTSTART, Events.DTEND)
         val selection = "${Events.CALENDAR_ID} = ? AND ${Events.DTSTART} >= ? AND ${Events.DTSTART} < ?" +
             " AND ${Events.DELETED} = 0 AND ${Events.DESCRIPTION} LIKE ?"
         val args = arrayOf(
@@ -59,7 +60,12 @@ class ContentResolverCalendarStore(private val resolver: ContentResolver) : Cale
         resolver.query(Events.CONTENT_URI, projection, selection, args, null)?.use { cursor ->
             while (cursor.moveToNext()) {
                 val shiftId = CalendarStore.shiftIdFrom(cursor.getString(1)) ?: continue
-                events += ExportedEvent(eventId = cursor.getLong(0), shiftId = shiftId)
+                events += ExportedEvent(
+                    eventId = cursor.getLong(0),
+                    shiftId = shiftId,
+                    start = Instant.ofEpochMilli(cursor.getLong(2)),
+                    end = Instant.ofEpochMilli(cursor.getLong(3)),
+                )
             }
         }
         events
@@ -81,15 +87,22 @@ class ContentResolverCalendarStore(private val resolver: ContentResolver) : Cale
         writeReminder(eventId, draft.alarmMinutesBefore)
     }
 
+    override suspend fun reschedule(eventId: Long, shift: Shift): Unit = io {
+        resolver.update(eventUri(eventId), timeValues(shift), null, null)
+    }
+
     override suspend fun delete(eventId: Long): Unit = io {
         // Reminders cascade with the event; nothing else to clean up.
         resolver.delete(eventUri(eventId), null, null)
     }
 
-    private fun eventValues(draft: EventDraft) = ContentValues().apply {
-        put(Events.DTSTART, draft.shift.start.toInstant().toEpochMilli())
-        put(Events.DTEND, draft.shift.end.toInstant().toEpochMilli())
+    private fun timeValues(shift: Shift) = ContentValues().apply {
+        put(Events.DTSTART, shift.start.toInstant().toEpochMilli())
+        put(Events.DTEND, shift.end.toInstant().toEpochMilli())
         put(Events.EVENT_TIMEZONE, PragueTime.ZONE.id)
+    }
+
+    private fun eventValues(draft: EventDraft) = timeValues(draft.shift).apply {
         put(Events.TITLE, draft.title)
         put(Events.DESCRIPTION, CalendarStore.description(draft.shift.id))
         put(Events.HAS_ALARM, if (draft.alarmMinutesBefore != null) 1 else 0)
